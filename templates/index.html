@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>한이룸의 모델 스튜디오</title>
+  <meta name="theme-color" content="#080807" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f15a24'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-family='Arial' font-size='36' font-weight='900' fill='%23080807'%3E%ED%95%9C%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=8" />
+</head>
+<body>
+  <div class="app">
+    <header class="shell-top">
+      <a class="brand" href="/" aria-label="한이룸의 모델 스튜디오 홈">
+        <span class="brand-mark" aria-hidden="true">한</span>
+        <span class="brand-copy">
+          <span class="brand-name">한이룸의 모델 스튜디오</span>
+          <span class="sub">인물 유지 · 프리셋 · 슬롯 빌더 · Grok Imagine</span>
+        </span>
+      </a>
+
+      <nav class="tabs" role="tablist" aria-label="주요 메뉴">
+        <button class="tab active" data-tab="presets" role="tab" aria-selected="true">프리셋</button>
+        <button class="tab" data-tab="builder" role="tab" aria-selected="false">커스텀 빌더</button>
+        <button class="tab" data-tab="gallery" role="tab" aria-selected="false">갤러리</button>
+      </nav>
+
+      <div class="top-right">
+        <div class="auth" id="authBadge" title="Grok CLI 인증">
+          {% if auth.ok %}
+            <span class="dot ok"></span>
+            <span class="auth-email">{{ auth.email or 'logged in' }}</span>
+          {% else %}
+            <span class="dot bad"></span>
+            <span>로그인 필요 · <code>grok login</code></span>
+          {% endif %}
+        </div>
+      </div>
+    </header>
+
+    <!-- Character + shared gen settings -->
+    <section class="workspace-bar">
+      <div class="char-bar" id="charBar">
+        <div class="char-left">
+          <div class="char-thumb" id="charThumb">?</div>
+          <div class="char-meta">
+            <strong id="charTitle">인물 유지</strong>
+            <p id="charStatus">고정된 인물 없음 · 생성 시 새 얼굴</p>
+          </div>
+        </div>
+        <div class="char-controls">
+          <label class="field-inline">
+            <span>캐릭터</span>
+            <select id="charSelect">
+              <option value="">(없음)</option>
+            </select>
+          </label>
+          <label class="btn ghost file-btn">
+            사진 업로드
+            <input type="file" id="charUpload" accept="image/png,image/jpeg,image/webp" hidden />
+          </label>
+          <button type="button" class="btn ghost" id="btnCharClear">고정 해제</button>
+          <button type="button" class="btn ghost danger" id="btnCharDelete">삭제</button>
+        </div>
+      </div>
+
+      <div class="gen-settings">
+        <label class="field-inline">
+          <span>비율</span>
+          <select id="globalAspect">
+            <option value="">프리셋 기본</option>
+            <option value="3:4">3:4 포트레이트</option>
+            <option value="9:16">9:16 스토리</option>
+            <option value="2:3">2:3</option>
+            <option value="1:1">1:1</option>
+          </select>
+        </label>
+        <label class="field-inline">
+          <span>모델</span>
+          <select id="globalModel">
+            <option value="grok-imagine-image-quality">quality</option>
+            <option value="grok-imagine-image">standard</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <!-- Collapsible dual gauges -->
+    <section class="style-panel card" id="gaugesBar">
+      <button type="button" class="style-toggle" id="styleToggle" aria-expanded="true">
+        <div class="style-toggle-left">
+          <strong>스타일 컨트롤</strong>
+          <span class="style-chips" id="styleChips">섹시 7 · 노출 3</span>
+        </div>
+        <span class="chevron" aria-hidden="true"></span>
+      </button>
+      <div class="style-body" id="styleBody">
+        <div class="gauges">
+          <div class="intensity-bar" id="intensityBar">
+            <div class="intensity-head">
+              <div>
+                <strong>섹시 강도</strong>
+                <span class="subtag">텐션 · 시선 · 밀착 · 분위기</span>
+                <span class="intensity-label" id="intensityLabel">7 · 하이 (추천)</span>
+              </div>
+              <div class="intensity-value"><span id="intensityNum">7</span><small>/10</small></div>
+            </div>
+            <input
+              type="range"
+              id="intensitySlider"
+              class="intensity-slider sexy"
+              min="1"
+              max="10"
+              step="1"
+              value="7"
+              aria-label="섹시 강도"
+            />
+            <div class="intensity-ticks">
+              <span>내추럴</span>
+              <span>기본</span>
+              <span>하이</span>
+              <span>상한</span>
+            </div>
+            <p class="intensity-desc" id="intensityDesc">
+              바디 텐션 · 시선 · 옷 밀착감 · 친밀 분위기. 노출량과 별개입니다.
+            </p>
+          </div>
+
+          <div class="intensity-bar exposure-bar" id="exposureBar">
+            <div class="intensity-head">
+              <div>
+                <strong>노출 강도</strong>
+                <span class="subtag">피부 노출 · 의상 커버리지</span>
+                <span class="intensity-label expo" id="exposureLabel">3 · 데일리</span>
+              </div>
+              <div class="intensity-value expo"><span id="exposureNum">3</span><small>/10</small></div>
+            </div>
+            <input
+              type="range"
+              id="exposureSlider"
+              class="intensity-slider exposure"
+              min="1"
+              max="10"
+              step="1"
+              value="3"
+              aria-label="노출 강도"
+            />
+            <div class="intensity-ticks">
+              <span>완전 가림</span>
+              <span>패션</span>
+              <span>과감</span>
+              <span>허용 상한</span>
+            </div>
+            <p class="intensity-desc" id="exposureDesc">
+              1=완전 가림 → 10=허용 가능한 최대 노출. 고강도는 API 차단될 수 있음.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <main>
+      <section id="tab-presets" class="panel active">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <label class="search-field">
+              <span class="sr-only">프리셋 검색</span>
+              <input type="search" id="presetSearch" placeholder="프리셋 제목·키워드 검색…" autocomplete="off" />
+            </label>
+            <div class="filters" id="categoryFilters"></div>
+          </div>
+          <p class="hint-bar" id="presetHint">인물을 고정하면 프리셋도 같은 얼굴로 장면을 바꿉니다.</p>
+        </div>
+        <div class="preset-meta-row">
+          <span id="presetCount" class="meta-count"></span>
+        </div>
+        <div class="preset-grid" id="presetGrid"></div>
+      </section>
+
+      <section id="tab-builder" class="panel">
+        <div class="builder-grid">
+          <div class="card form-card">
+            <div class="section-head">
+              <div>
+                <h2>슬롯 조합</h2>
+                <p class="hint">표정 · 헤어 · 프레이밍 · 무드 등 슬롯으로 조합합니다. 인물 고정 시 얼굴은 잠깁니다.</p>
+              </div>
+            </div>
+            <div class="fields" id="builderFields"></div>
+            <label class="full">
+              추가 지시 (선택)
+              <textarea id="extra" rows="2" placeholder="예: soft rain on window, film grain a bit stronger"></textarea>
+            </label>
+            <div class="actions sticky-actions">
+              <button class="btn ghost" id="btnPreview">프롬프트 미리보기</button>
+              <button class="btn ghost" id="btnRandom">랜덤 조합</button>
+              <button class="btn primary" id="btnGenerateCustom">생성</button>
+            </div>
+            <label class="full prompt-out-label">
+              <span class="prompt-out-head">
+                최종 프롬프트
+                <button type="button" class="btn ghost mini" id="btnCopyPrompt">복사</button>
+              </span>
+              <textarea id="promptOut" rows="7" readonly placeholder="미리보기 또는 생성 후 프롬프트가 표시됩니다"></textarea>
+            </label>
+          </div>
+          <aside class="card principles-card">
+            <h2>섹시함 5원칙</h2>
+            <ol id="principlesList" class="principles"></ol>
+            <div class="tone">
+              <strong>Tone guard</strong>
+              <p>tasteful · non-explicit · adult · no nudity</p>
+            </div>
+            <div class="tone identity-tip">
+              <strong>인물 유지 팁</strong>
+              <p>1) 마음에 드는 얼굴 생성 → 갤러리에서 「이 인물로 고정」<br>
+                 2) 또는 참조 사진 업로드<br>
+                 3) 이후 프리셋/빌더는 같은 얼굴로 장면만 변경</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="tab-gallery" class="panel">
+        <div class="toolbar toolbar-gallery">
+          <div>
+            <h2>최근 생성</h2>
+            <p class="hint">클릭하면 크게 보고, 「이 인물로 고정」으로 캐릭터를 등록할 수 있습니다.</p>
+          </div>
+          <button class="btn ghost" id="btnRefreshGallery">새로고침</button>
+        </div>
+        <div class="gallery-grid" id="galleryGrid"></div>
+      </section>
+    </main>
+
+    <aside class="result" id="resultPane" hidden>
+      <div class="result-head">
+        <h2>결과</h2>
+        <div class="result-head-actions">
+          <button type="button" class="btn ghost mini" id="btnCopyResultPrompt" hidden>프롬프트 복사</button>
+          <button class="icon-btn" id="closeResult" aria-label="닫기">×</button>
+        </div>
+      </div>
+      <div class="result-body" id="resultBody"></div>
+    </aside>
+
+    <div class="toast" id="toast" hidden></div>
+    <div class="loading" id="loading" hidden>
+      <div class="spinner"></div>
+      <p id="loadingText">Imagine 생성 중…</p>
+      <p class="elapsed" id="loadingElapsed">0초</p>
+      <button type="button" class="cancel-btn" id="btnCancelGen">취소</button>
+    </div>
+  </div>
+  <script>
+    window.__ACTIVE_CHARACTER_ID__ = {{ (active_character_id or '')|tojson }};
+  </script>
+  <script src="/static/app.js?v=8"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Secrets & local env (never commit)
+.env
+.env.*
+*.pem
+*.key
+
+# Personal / runtime user data (local only)
+output/*
+!output/.gitkeep
+references/*
+!references/.gitkeep
+data/characters.json
+data/active_character.json
+
+# Local gallery index if placed elsewhere
+gallery.json
