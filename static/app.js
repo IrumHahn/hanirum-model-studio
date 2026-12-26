@@ -14,9 +14,13 @@ const state = {
   loadStartedAt: 0,
   search: "",
   lastPrompt: "",
+  adultOk: Boolean(window.__ADULT_OK__),
+  watchingJobId: null,
 };
 
 const GEN_TIMEOUT_MS = 150000;
+const JOB_KEY = "ms_active_job";
+const JOB_POLL_MS = 1500;
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -36,6 +40,7 @@ function setLoading(on, label = "Imagine 생성 중…") {
   const el = $("#loading");
   if (!el) return;
   if (on) {
+    $("#moderationNotice").hidden = true;
     el.hidden = false;
     el.classList.add("is-active");
     const text = $("#loadingText");
@@ -45,7 +50,7 @@ function setLoading(on, label = "Imagine 생성 중…") {
       const sec = Math.floor((Date.now() - state.loadStartedAt) / 1000);
       const elapsed = $("#loadingElapsed");
       const mode = state.activeCharacterId ? "인물 유지 편집" : "텍스트 생성";
-      if (elapsed) elapsed.textContent = `${sec}초 경과 · ${mode} · 보통 5~40초`;
+      if (elapsed) elapsed.textContent = `${sec}초 경과 · ${mode} · 화면을 바꿔도 계속 생성됩니다`;
     };
     tick();
     clearInterval(state.loadTimer);
@@ -59,6 +64,7 @@ function setLoading(on, label = "Imagine 생성 중…") {
 }
 
 function cancelGeneration() {
+  state.watchingJobId = null;
   if (state.abort) {
     try {
       state.abort.abort();
@@ -67,23 +73,27 @@ function cancelGeneration() {
     }
   }
   setLoading(false);
-  toast("생성을 취소했습니다.", true);
+  toast("화면만 닫았습니다. 생성은 계속되고, 끝나면 갤러리에 저장됩니다.");
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function api(path, options = {}) {
   const controller = new AbortController();
-  state.abort = controller;
+  const trackAbort = options.trackAbort !== false;
+  if (trackAbort) state.abort = controller;
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs || GEN_TIMEOUT_MS);
   try {
     const headers = { ...(options.headers || {}) };
     if (!(options.body instanceof FormData)) {
       headers["Content-Type"] = headers["Content-Type"] || "application/json";
     }
-    const res = await fetch(path, {
-      ...options,
-      headers,
-      signal: controller.signal,
-    });
+    const fetchOpts = { ...options, headers, signal: controller.signal };
+    delete fetchOpts.timeoutMs;
+    delete fetchOpts.trackAbort;
+    const res = await fetch(path, fetchOpts);
     let data = null;
     try {
       data = await res.json();
@@ -92,17 +102,99 @@ async function api(path, options = {}) {
     }
     if (!res.ok) {
       const detail = data?.detail || data?.error || data?.message || res.statusText;
-      throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+      const message = detail?.message || (typeof detail === "string" ? detail : JSON.stringify(detail));
+      throw Object.assign(new Error(message), { status: res.status, code: detail?.code });
     }
     return data;
   } catch (err) {
     if (err?.name === "AbortError") {
       throw new Error("요청이 취소되었거나 시간 초과되었습니다. 다시 시도해 주세요.");
     }
+    const raw = String(err?.message || err || "");
+    if (/load failed|failed to fetch|networkerror/i.test(raw)) {
+      throw new Error("연결이 중간에 끊겼습니다. 생성은 서버에서 계속될 수 있습니다.");
+    }
     throw err;
   } finally {
     clearTimeout(timeout);
-    if (state.abort === controller) state.abort = null;
+    if (trackAbort && state.abort === controller) state.abort = null;
+  }
+}
+
+async function waitForJob(jobId) {
+  state.watchingJobId = jobId;
+  localStorage.setItem(JOB_KEY, jobId);
+  while (state.watchingJobId === jobId) {
+    let job;
+    try {
+      job = await api(`/api/jobs/${jobId}`, { timeoutMs: 12000, trackAbort: false });
+    } catch (err) {
+      if (err.status >= 400 && err.status < 500) {
+        localStorage.removeItem(JOB_KEY);
+        state.watchingJobId = null;
+        throw err;
+      }
+    }
+    if (state.watchingJobId !== jobId) break;
+    if (job?.status === "done" || job?.status === "error") {
+      localStorage.removeItem(JOB_KEY);
+      state.watchingJobId = null;
+      if (job.status === "done") return job.result;
+      throw Object.assign(new Error(job.error || "생성에 실패했습니다."), { code: job.error_code });
+    }
+    await sleep(JOB_POLL_MS);
+  }
+  throw new Error("생성 확인을 잠시 멈췄습니다. 돌아오면 이어서 확인합니다.");
+}
+
+function showGenerationError(err) {
+  if (err.code === "moderated") {
+    const notice = $("#moderationNotice");
+    notice.hidden = false;
+    notice.textContent = err.message;
+    notice.scrollIntoView({ block: "nearest" });
+    return;
+  }
+  toast(err.message || String(err), true);
+}
+
+async function runGeneration(path, body, label, onDone) {
+  setLoading(true, label);
+  try {
+    const started = await api(path, {
+      method: "POST",
+      body: JSON.stringify({ ...body, async_job: true }),
+      timeoutMs: 20000,
+    });
+    const data = started.job_id ? await waitForJob(started.job_id) : started;
+    onDone(data);
+  } catch (err) {
+    if (state.watchingJobId || localStorage.getItem(JOB_KEY)) {
+      toast("화면이 바뀌어도 생성은 계속됩니다. 돌아오면 결과를 확인합니다.");
+    } else {
+      showGenerationError(err);
+    }
+  } finally {
+    if (!state.watchingJobId) setLoading(false);
+  }
+}
+
+async function resumeActiveJob() {
+  const jobId = localStorage.getItem(JOB_KEY);
+  if (!jobId || state.watchingJobId === jobId) return;
+  setLoading(true, "백그라운드 생성 확인 중…");
+  try {
+    const data = await waitForJob(jobId);
+    if (data) {
+      if (data.prompt && $("#promptOut")) $("#promptOut").value = data.prompt;
+      showResult(data);
+      toast("백그라운드 생성이 완료되었습니다.");
+      if ($("#tab-gallery")?.classList.contains("active")) loadGallery();
+    }
+  } catch (err) {
+    showGenerationError(err);
+  } finally {
+    if (!state.watchingJobId) setLoading(false);
   }
 }
 
@@ -133,7 +225,7 @@ function globalAspect() {
 }
 
 function globalModel() {
-  return $("#globalModel")?.value || "grok-imagine-image-quality";
+  return $("#globalModel")?.value || "grok-imagine-image-2.0";
 }
 
 function updateStyleChips() {
@@ -143,68 +235,26 @@ function updateStyleChips() {
   const eLabel = state.exposureMeta?.labels?.[String(state.exposure)] || "";
   const iPart = iLabel ? `섹시 ${state.intensity} · ${iLabel}` : `섹시 ${state.intensity}`;
   const ePart = eLabel ? `노출 ${state.exposure} · ${eLabel}` : `노출 ${state.exposure}`;
-  chips.textContent = `${iPart}  ·  ${ePart}`;
+  chips.replaceChildren(...[iPart, ePart].map((text) => {
+    const part = document.createElement("span");
+    part.textContent = text;
+    return part;
+  }));
 }
 
-function updateIntensityUI(level) {
-  const n = Math.max(1, Math.min(10, Number(level) || 7));
-  state.intensity = n;
-  const slider = $("#intensitySlider");
-  if (slider && Number(slider.value) !== n) slider.value = String(n);
-  const num = $("#intensityNum");
-  if (num) num.textContent = String(n);
-  const labels = state.intensityMeta?.labels || {};
-  const shown = labels[String(n)] || state.intensityMeta?.label_ko || `Lv.${n}`;
-  const el = $("#intensityLabel");
-  if (el) el.textContent = `${n} · ${shown}`;
-  const desc = $("#intensityDesc");
-  if (desc) {
-    const tips = {
-      1: "일상 스냅에 가깝습니다.",
-      2: "은은한 매력.",
-      3: "가벼운 세덕티브.",
-      4: "웜한 친밀 긴장.",
-      5: "가이드북 기본 텐션.",
-      6: "볼드한 시선·라인.",
-      7: "하이 텐션 (추천).",
-      8: "매거진 글램 맥스.",
-      9: "울트라 텐션.",
-      10: "텐션 상한 (노출량과 별개).",
-    };
-    const note = state.intensityMeta?.policy_note || "";
-    desc.textContent = `${tips[n] || ""} ${note}`.trim();
-  }
-  updateStyleChips();
-}
-
-function updateExposureUI(level) {
-  const n = Math.max(1, Math.min(10, Number(level) || 3));
-  state.exposure = n;
-  const slider = $("#exposureSlider");
-  if (slider && Number(slider.value) !== n) slider.value = String(n);
-  const num = $("#exposureNum");
-  if (num) num.textContent = String(n);
-  const labels = state.exposureMeta?.labels || {};
-  const shown = labels[String(n)] || state.exposureMeta?.label_ko || `Lv.${n}`;
-  const el = $("#exposureLabel");
-  if (el) el.textContent = `${n} · ${shown}`;
-  const desc = $("#exposureDesc");
-  if (desc) {
-    const tips = {
-      1: "완전 가림 · 하이넥/긴소매 수준.",
-      2: "단정한 커버리지.",
-      3: "데일리 노출 (기본).",
-      4: "쇄골·어깨·다리 살짝.",
-      5: "패션 노출 · 딥넥/숏헴.",
-      6: "과감 · 미니·미드립 가능.",
-      7: "하이 노출 · 큰 피부 면적.",
-      8: "맥시멀 패션 · 마이크로 실루엣.",
-      9: "미니멀 커버 · 비키니/컷아웃 급.",
-      10: "허용 상한 · 극소 커버(마이크로 스윔). 완전 하드코어 누드/성행위 아님. API 차단 가능.",
-    };
-    const note = state.exposureMeta?.policy_note || "";
-    desc.textContent = `${tips[n] || ""} ${note}`.trim();
-  }
+function updateGauge(key, level) {
+  const slider = $(`#${key}Slider`);
+  const meta = state[`${key}Meta`];
+  const n = Math.max(1, Math.min(10, Number(level) || meta?.default || 1));
+  state[key] = n;
+  const label = meta?.labels?.[n] || `Lv. ${n}`;
+  const tip = meta?.descriptions?.[n] || meta?.policy_note;
+  slider.value = String(n);
+  slider.setAttribute("aria-valuetext", `${n}단계 ${label}`);
+  slider.style.setProperty("--progress", `${(n - 1) * 100 / 9}%`);
+  $(`#${key}Num`).textContent = String(n);
+  $(`#${key}Label`).textContent = label;
+  if (tip) $(`#${key}Desc`).textContent = tip;
   updateStyleChips();
 }
 
@@ -213,20 +263,36 @@ async function loadIntensity() {
     const data = await api("/api/intensity");
     state.intensityMeta = data.sexy || data;
     state.exposureMeta = data.exposure || null;
-    updateIntensityUI(state.intensity || state.intensityMeta?.default || 7);
-    updateExposureUI(state.exposure || state.exposureMeta?.default || 3);
+    updateGauge("intensity", state.intensity || state.intensityMeta?.default || 7);
+    updateGauge("exposure", state.exposure || state.exposureMeta?.default || 3);
   } catch {
-    updateIntensityUI(7);
-    updateExposureUI(3);
+    updateGauge("intensity", 7);
+    updateGauge("exposure", 3);
   }
 }
 
-$("#intensitySlider")?.addEventListener("input", (e) => {
-  updateIntensityUI(e.target.value);
+function clearPreview() {
+  $("#promptOut").value = "";
+  if ($("#resultPane").dataset.preview === "true") $("#resultPane").hidden = true;
+  $("#moderationNotice").hidden = true;
+}
+
+$("#btnGrokMax").addEventListener("click", () => {
+  updateGauge("intensity", 10);
+  updateGauge("exposure", 10);
+  clearPreview();
 });
-$("#exposureSlider")?.addEventListener("input", (e) => {
-  updateExposureUI(e.target.value);
+
+$("#tab-builder").addEventListener("input", (event) => {
+  if (event.target.matches("select, #extra")) clearPreview();
 });
+
+for (const key of ["intensity", "exposure"]) {
+  $(`#${key}Slider`).addEventListener("input", (event) => {
+    updateGauge(key, event.target.value);
+    clearPreview();
+  });
+}
 
 /* Style panel collapse — default open on desktop, remember preference */
 function initStyleToggle() {
@@ -263,7 +329,9 @@ function showResult(payload) {
   const pane = $("#resultPane");
   const body = $("#resultBody");
   pane.hidden = false;
+  pane.dataset.preview = String(!!payload.preview_only);
   const images = payload.images || [];
+  $("#resultPane h2").textContent = payload.preview_only ? "프롬프트 미리보기" : "결과";
   const mode = payload.mode || (payload.character_id ? "edit" : "generate");
   const inten = payload.intensity?.level ?? state.intensity;
   const intenLabel = payload.intensity?.label_ko || "";
@@ -288,7 +356,7 @@ function showResult(payload) {
     <div class="mode-badge">${mode === "edit" ? "인물 유지 · edit" : "신규 생성 · generate"} · 섹시 ${inten}/10 ${escapeHtml(
       intenLabel
     )} · 노출 ${expo}/10 ${escapeHtml(expoLabel)}</div>
-    ${imgs || "<p class='empty'>이미지 없음</p>"}
+    ${payload.preview_only ? "" : imgs || "<p class='empty'>이미지 없음</p>"}
     <pre>${escapeHtml(payload.prompt || "")}</pre>
   `;
   body.querySelectorAll("[data-lock]").forEach((btn) => {
@@ -349,10 +417,11 @@ function renderCharacterBar() {
   sel.innerHTML =
     `<option value="">(없음 · 매번 새 얼굴)</option>` +
     state.characters
-      .map(
-        (c) =>
-          `<option value="${c.id}" ${c.id === cur ? "selected" : ""}>${escapeHtml(c.name)}</option>`
-      )
+      .map((c) => {
+        const lockable = c.lockable !== false;
+        const label = lockable ? c.name : `${c.name} · 실사 고정 불가`;
+        return `<option value="${c.id}" ${c.id === cur ? "selected" : ""} ${lockable ? "" : "disabled"}>${escapeHtml(label)}</option>`;
+      })
       .join("");
 
   const char = activeCharacter();
@@ -372,12 +441,13 @@ function renderCharacterBar() {
     thumb.textContent = "?";
     thumb.classList.remove("has-img");
     if (title) title.textContent = "인물 유지";
-    status.textContent = "고정된 인물 없음 · 생성 시 새 얼굴이 나옵니다";
-    if (hint) hint.textContent = "인물을 고정하면 프리셋도 같은 얼굴로 장면을 바꿉니다.";
+    status.textContent = "고정된 인물 없음 · 생성 시 새 가상 얼굴이 나옵니다";
+    if (hint) hint.textContent = "스튜디오에서 만든 얼굴만 고정할 수 있습니다. 실사 업로드는 막혀 있습니다.";
   }
 }
 
 async function setActiveCharacter(id) {
+  clearPreview();
   state.activeCharacterId = id || null;
   await api("/api/characters/active", {
     method: "POST",
@@ -438,27 +508,37 @@ $("#btnCharDelete").addEventListener("click", async () => {
   }
 });
 
-$("#charUpload").addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const name = prompt("캐릭터 이름", file.name.replace(/\.[^.]+$/, "")) || "Upload";
-  const fd = new FormData();
-  fd.append("file", file);
-  fd.append("name", name);
-  fd.append("set_active", "true");
-  setLoading(true, "참조 사진 등록 중…");
-  try {
-    const data = await api("/api/characters/upload", { method: "POST", body: fd });
-    state.activeCharacterId = data.character?.id || data.active_character_id;
-    await loadCharacters();
-    toast(`「${data.character?.name || name}」 업로드·고정 완료`);
-  } catch (err) {
-    toast(err.message || String(err), true);
-  } finally {
-    setLoading(false);
-    e.target.value = "";
-  }
-});
+function showAgeGate(show) {
+  const gate = $("#ageGate");
+  if (!gate) return;
+  gate.hidden = !show;
+}
+
+function initAgeGate() {
+  const gate = $("#ageGate");
+  const check = $("#ageCheck");
+  const btn = $("#btnAgeConfirm");
+  if (!gate || !check || !btn) return;
+  showAgeGate(!state.adultOk);
+  check.addEventListener("change", () => {
+    btn.disabled = !check.checked;
+  });
+  btn.addEventListener("click", async () => {
+    if (!check.checked) return;
+    try {
+      await api("/api/adult", {
+        method: "POST",
+        body: JSON.stringify({ confirmed: true }),
+      });
+      state.adultOk = true;
+      showAgeGate(false);
+      toast("성인 확인 완료");
+    } catch (err) {
+      toast(err.message || String(err), true);
+    }
+  });
+}
+initAgeGate();
 
 /* Presets */
 async function loadPresets() {
@@ -495,6 +575,7 @@ function filteredPresets() {
   return state.presets.filter((p) => {
     const hay = [
       p.title,
+      p.original_title,
       p.prompt_preview,
       String(p.id),
       ...(p.categories || []),
@@ -532,11 +613,17 @@ function renderPresets() {
         .map((c) => `<span class="cat">${escapeHtml(c)}</span>`)
         .join("")}</div>
       <p>${escapeHtml(p.prompt_preview)}</p>
-      <button type="button" class="btn primary" data-gen="${p.id}">생성</button>
+      <div class="preset-actions">
+        <button type="button" class="btn ghost" data-preview="${p.id}">미리보기</button>
+        <button type="button" class="btn primary" data-gen="${p.id}">생성</button>
+      </div>
     </article>`
     )
     .join("");
 
+  grid.querySelectorAll("[data-preview]").forEach((btn) => {
+    btn.addEventListener("click", () => generatePreset(Number(btn.dataset.preview), true));
+  });
   grid.querySelectorAll("[data-gen]").forEach((btn) => {
     btn.addEventListener("click", () => generatePreset(Number(btn.dataset.gen)));
   });
@@ -547,29 +634,44 @@ $("#presetSearch")?.addEventListener("input", (e) => {
   renderPresets();
 });
 
-async function generatePreset(id) {
-  setLoading(true, state.activeCharacterId ? "인물 유지로 프리셋 생성…" : "프리셋 생성…");
-  try {
-    const aspect = globalAspect() || null;
-    const model = globalModel();
-    const data = await api("/api/generate/preset", {
-      method: "POST",
-      body: JSON.stringify({
-        preset_id: id,
-        aspect_ratio: aspect,
-        model,
-        n: 1,
-        ...characterPayload(),
-        ...intensityPayload(),
-      }),
-    });
-    showResult(data);
-    toast(`프리셋 #${id} 완료${data.mode === "edit" ? " (인물 유지)" : ""}`);
-  } catch (err) {
-    toast(err.message || String(err), true);
-  } finally {
-    setLoading(false);
+function requireAdult() {
+  if (state.adultOk) return true;
+  showAgeGate(true);
+  toast("성인 확인 후 생성할 수 있습니다.", true);
+  return false;
+}
+
+async function generatePreset(id, previewOnly = false) {
+  if (!requireAdult()) return;
+  const body = {
+    preset_id: id,
+    aspect_ratio: globalAspect() || null,
+    model: globalModel(),
+    n: 1,
+    ...characterPayload(),
+    ...intensityPayload(),
+  };
+  if (previewOnly) {
+    try {
+      const data = await api("/api/generate/preset", {
+        method: "POST",
+        body: JSON.stringify({ ...body, preview_only: true }),
+      });
+      if (state.exposure === body.exposure && state.intensity === body.intensity) showResult(data);
+    } catch (err) {
+      toast(err.message || String(err), true);
+    }
+    return;
   }
+  await runGeneration(
+    "/api/generate/preset",
+    body,
+    state.activeCharacterId ? "인물 유지로 프리셋 생성…" : "프리셋 생성…",
+    (data) => {
+      showResult(data);
+      toast(`프리셋 #${id} 완료${data.mode === "edit" ? " (인물 유지)" : ""}`);
+    }
+  );
 }
 
 /* Builder — expanded slots */
@@ -580,7 +682,7 @@ const FIELD_MAP = [
   ["framing_id", "framings", "Framing"],
   ["hair_id", "hair", "Hair"],
   ["location_id", "locations", "Location"],
-  ["wardrobe_id", "wardrobes", "Wardrobe"],
+  ["wardrobe_id", "wardrobes", "의상 디자인 · 소재"],
   ["lighting_id", "lightings", "Lighting"],
   ["mood_id", "moods", "Mood"],
   ["camera_id", "cameras", "Camera"],
@@ -646,62 +748,54 @@ function collectBuilderBody(previewOnly = false) {
 
 async function previewCustom() {
   try {
-    const data = await api("/api/generate/custom", {
-      method: "POST",
-      body: JSON.stringify(collectBuilderBody(true)),
-    });
+    const body = JSON.stringify(collectBuilderBody(true));
+    const data = await api("/api/generate/custom", {method: "POST", body});
+    if (body !== JSON.stringify(collectBuilderBody(true))) return;
     $("#promptOut").value = data.prompt || "";
-    state.lastPrompt = data.prompt || "";
   } catch (err) {
     toast(err.message || String(err), true);
   }
 }
 
 async function generateCustom() {
-  setLoading(true, state.activeCharacterId ? "인물 유지로 커스텀 생성…" : "커스텀 생성…");
-  try {
-    const data = await api("/api/generate/custom", {
-      method: "POST",
-      body: JSON.stringify(collectBuilderBody(false)),
-    });
-    $("#promptOut").value = data.prompt || "";
-    showResult(data);
-    toast(`커스텀 완료${data.mode === "edit" ? " (인물 유지)" : ""}`);
-  } catch (err) {
-    toast(err.message || String(err), true);
-  } finally {
-    setLoading(false);
-  }
+  if (!requireAdult()) return;
+  await runGeneration(
+    "/api/generate/custom",
+    collectBuilderBody(false),
+    state.activeCharacterId ? "인물 유지로 커스텀 생성…" : "커스텀 생성…",
+    (data) => {
+      $("#promptOut").value = data.prompt || "";
+      showResult(data);
+      toast(`커스텀 완료${data.mode === "edit" ? " (인물 유지)" : ""}`);
+    }
+  );
 }
 
 async function generateRandom() {
-  setLoading(true, state.activeCharacterId ? "인물 유지 랜덤…" : "랜덤 생성…");
-  try {
-    const data = await api("/api/generate/random", {
-      method: "POST",
-      body: JSON.stringify({
-        aspect_ratio: globalAspect() || "3:4",
-        model: globalModel(),
-        n: 1,
-        preview_only: false,
-        ...characterPayload(),
-        ...intensityPayload(),
-      }),
-    });
-    $("#promptOut").value = data.prompt || "";
-    if (data.slots) {
-      for (const [name, key] of SLOT_ID_MAP) {
-        const el = $(`#f_${name}`);
-        if (el && data.slots[key]?.id) el.value = data.slots[key].id;
+  if (!requireAdult()) return;
+  await runGeneration(
+    "/api/generate/random",
+    {
+      aspect_ratio: globalAspect() || "3:4",
+      model: globalModel(),
+      n: 1,
+      preview_only: false,
+      ...characterPayload(),
+      ...intensityPayload(),
+    },
+    state.activeCharacterId ? "인물 유지 랜덤…" : "랜덤 생성…",
+    (data) => {
+      $("#promptOut").value = data.prompt || "";
+      if (data.slots) {
+        for (const [name, key] of SLOT_ID_MAP) {
+          const el = $(`#f_${name}`);
+          if (el && data.slots[key]?.id) el.value = data.slots[key].id;
+        }
       }
+      showResult(data);
+      toast(`랜덤 완료${data.mode === "edit" ? " (인물 유지)" : ""}`);
     }
-    showResult(data);
-    toast(`랜덤 완료${data.mode === "edit" ? " (인물 유지)" : ""}`);
-  } catch (err) {
-    toast(err.message || String(err), true);
-  } finally {
-    setLoading(false);
-  }
+  );
 }
 
 $("#btnPreview").addEventListener("click", previewCustom);
@@ -748,10 +842,16 @@ async function loadGallery() {
 
 $("#btnRefreshGallery").addEventListener("click", loadGallery);
 
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") resumeActiveJob();
+});
+window.addEventListener("pageshow", () => resumeActiveJob());
+
 /* Boot */
 (async function init() {
   try {
     await Promise.all([loadPresets(), loadBuilder(), loadCharacters(), loadIntensity()]);
+    await resumeActiveJob();
   } catch (err) {
     toast(err.message || String(err), true);
   }

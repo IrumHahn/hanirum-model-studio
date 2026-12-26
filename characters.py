@@ -13,6 +13,24 @@ ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 REF_DIR = ROOT / "references"
 CHAR_PATH = DATA_DIR / "characters.json"
+VIRTUAL_SOURCES = {"gallery"}
+
+
+def is_virtual_character(char: dict[str, Any] | None) -> bool:
+    if not char:
+        return False
+    return str(char.get("source") or "") in VIRTUAL_SOURCES
+
+
+def annotate_character(char: dict[str, Any]) -> dict[str, Any]:
+    item = dict(char)
+    item["lockable"] = is_virtual_character(char)
+    item["lock_block_reason"] = (
+        None
+        if item["lockable"]
+        else "실사 업로드 인물은 고정할 수 없습니다. 스튜디오에서 생성한 얼굴만 유지합니다."
+    )
+    return item
 
 
 def _ensure() -> None:
@@ -47,9 +65,9 @@ def list_characters() -> list[dict[str, Any]]:
     for c in items:
         ref = ROOT / c.get("ref_path", "")
         if ref.exists():
-            cleaned.append(c)
+            cleaned.append(annotate_character(c))
     if len(cleaned) != len(items):
-        _save(cleaned)
+        _save([{k: v for k, v in c.items() if k not in {"lockable", "lock_block_reason"}} for c in cleaned])
     return cleaned
 
 
@@ -153,8 +171,11 @@ def set_active_default(character_id: str | None) -> None:
         if meta_path.exists():
             meta_path.unlink()
         return
-    if not get_character(character_id):
+    char = get_character(character_id)
+    if not char:
         raise ValueError("캐릭터를 찾을 수 없습니다.")
+    if not is_virtual_character(char):
+        raise ValueError("실사 업로드 인물은 고정할 수 없습니다. 갤러리에서 생성한 얼굴만 유지합니다.")
     meta_path.write_text(json.dumps({"character_id": character_id}, indent=2), encoding="utf-8")
 
 
@@ -165,6 +186,7 @@ def get_active_default() -> str | None:
     try:
         data = json.loads(meta_path.read_text(encoding="utf-8"))
         cid = data.get("character_id")
-        return cid if get_character(cid) else None
+        char = get_character(cid) if cid else None
+        return cid if is_virtual_character(char) else None
     except (json.JSONDecodeError, OSError):
         return None

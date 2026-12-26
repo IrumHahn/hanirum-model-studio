@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import threading
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 AUTH_PATH = Path.home() / ".grok" / "auth.json"
-TOKEN_URL = "https://auth.x.ai/oauth/token"
+_refresh_lock = threading.Lock()
 
 
 class AuthError(RuntimeError):
@@ -69,67 +68,36 @@ def _pick_entry(data: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     return key, entry
 
 
-def _try_refresh(entry_key: str, entry: dict[str, Any]) -> dict[str, Any] | None:
-    refresh = entry.get("refresh_token")
-    client_id = entry.get("oidc_client_id")
-    if not refresh or not client_id:
-        return None
-
-    body = urllib.parse.urlencode(
-        {
-            "grant_type": "refresh_token",
-            "refresh_token": refresh,
-            "client_id": client_id,
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        TOKEN_URL,
-        data=body,
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError):
-        return None
-
-    access = payload.get("access_token")
-    if not access:
-        return None
-
-    entry = dict(entry)
-    entry["key"] = access
-    if payload.get("refresh_token"):
-        entry["refresh_token"] = payload["refresh_token"]
-    expires_in = payload.get("expires_in")
-    if expires_in:
-        exp = datetime.fromtimestamp(time.time() + int(expires_in), tz=timezone.utc)
-        entry["expires_at"] = exp.isoformat().replace("+00:00", "Z")
-
-    # Persist updated tokens back to auth.json
-    try:
-        data = _load_raw()
-        data[entry_key] = entry
-        AUTH_PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    except OSError:
-        pass
-    return entry
+def _refresh_via_cli(previous_token: str) -> dict[str, Any]:
+    """Let Grok renew its own session and handle refresh-token rotation."""
+    with _refresh_lock:
+        _, current = _pick_entry(_load_raw())
+        if current["key"] != previous_token:
+            return current
+        try:
+            subprocess.run(
+                ["grok", "models"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        # The CLI may exit successfully with an expired session. Check the file.
+        _, current = _pick_entry(_load_raw())
+        return current
 
 
 def get_session(force_refresh: bool = False) -> GrokSession:
-    data = _load_raw()
-    entry_key, entry = _pick_entry(data)
-
+    _, entry = _pick_entry(_load_raw())
     expires_ts = _parse_expires_at(entry.get("expires_at"))
-    almost_expired = expires_ts is not None and expires_ts <= time.time() + 120
-    if force_refresh or almost_expired:
-        refreshed = _try_refresh(entry_key, entry)
-        if refreshed:
-            entry = refreshed
-        elif almost_expired:
-            # Still try current token; if it fails API will error.
-            pass
+    if force_refresh or (expires_ts is not None and expires_ts <= time.time() + 120):
+        entry = _refresh_via_cli(entry["key"])
+        expires_ts = _parse_expires_at(entry.get("expires_at"))
+        if expires_ts is not None and expires_ts <= time.time():
+            raise AuthError("Grok 로그인이 만료되었습니다. 터미널에서 grok login으로 다시 로그인해 주세요.")
 
     return GrokSession(
         access_token=str(entry["key"]),

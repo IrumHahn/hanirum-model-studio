@@ -7,8 +7,8 @@
       "non-explicit",
       "adult"
     ],
-    "append_if_missing": "Tasteful fashion photography, non-explicit, adult subject only, no nudity, no lingerie focus, realistic skin texture.",
-    "blocked_intent_notes": "서비스는 가이드 원칙(노출 대신 텐션)을 따릅니다."
+    "append_if_missing": "Tasteful, non-explicit fashion editorial. Fictional adults aged 20 or older only. Opaque, fully lined clothing stays securely in place, covering the chest, pelvis and seat.",
+    "blocked_intent_notes": "성인 가상 인물의 패션 화보만 지원합니다."
   },
   "principles": [
     {
@@ -139,7 +139,7 @@
     {
       "id": "mirror",
       "label": "거울 앞",
-      "en": "standing before a mirror, checking collar, slight turn, hips angled"
+      "en": "standing before a mirror, fingertips near collarbone, slight turn, hips angled"
     },
     {
       "id": "car_seat",
@@ -237,68 +237,68 @@
   "wardrobes": [
     {
       "id": "ribbed_tank",
-      "label": "립 탱크+쇼츠",
-      "en": "fitted ribbed knit tank + high-waist lounge shorts, matte texture, visible knit detail"
+      "label": "골지 니트",
+      "en": "matte ribbed knit with fine raised lines"
     },
     {
       "id": "cotton_jersey",
-      "label": "코튼 저지+스커트",
-      "en": "fitted cotton jersey top + high-waist skirt, matte texture with natural stretch lines"
+      "label": "코튼 저지",
+      "en": "soft cotton jersey with a smooth matte finish"
     },
     {
       "id": "oversized_shirt",
-      "label": "오버사이즈 셔츠",
-      "en": "oversized men's cotton shirt + high-waist shorts (tasteful), weave and wrinkles visible"
+      "label": "내추럴 셔츠 원단",
+      "en": "relaxed cotton shirting with a crisp weave"
     },
     {
       "id": "blazer",
-      "label": "블레이저 에디토리얼",
-      "en": "oversized off-white blazer + fitted opaque top (non-lingerie) + sheer tights + heels"
+      "label": "오프화이트 테일러링",
+      "en": "off-white tailoring with clean blazer-inspired seams"
     },
     {
       "id": "knit_dress",
-      "label": "니트 미니",
-      "en": "fitted ribbed knit mini dress matte + sheer black stockings + heels; visible knit texture"
+      "label": "슬림 니트",
+      "en": "fine rib knit with a fitted silhouette"
     },
     {
       "id": "wool_coat_rain",
-      "label": "울 코트(비)",
-      "en": "matte fitted cotton jersey top + high-waist skirt under textured wool coat, rain-soaked cling without nudity"
+      "label": "빗방울 맺힌 울",
+      "en": "wool-inspired texture and subtle rain droplets"
     },
     {
       "id": "linen_open",
-      "label": "리넨 셔츠 오픈",
-      "en": "ribbed knit tank + linen shirt open, matte textures"
+      "label": "리넨과 골지",
+      "en": "natural linen texture and light ribbing"
     },
     {
       "id": "denim_set",
-      "label": "데님 셋",
-      "en": "fitted denim jacket + tank + high-waist jeans, matte fabric texture"
+      "label": "인디고 데님",
+      "en": "indigo denim finish with contrasting topstitching"
     },
     {
       "id": "black_turtleneck",
-      "label": "블랙 터틀넥",
-      "en": "fitted black cotton turtleneck + high-waist trousers, clean silhouette"
+      "label": "미니멀 블랙",
+      "en": "solid black cotton finish and minimalist lines"
     },
     {
       "id": "satin_skirt",
-      "label": "새틴 스커트",
-      "en": "matte blouse + mid-shine satin midi skirt (tasteful), natural drape"
+      "label": "은은한 새틴",
+      "en": "soft satin sheen and fluid drape"
     },
     {
       "id": "leather_jacket",
-      "label": "레더 재킷",
-      "en": "soft leather jacket over fitted top + tailored shorts, realistic grain"
+      "label": "가죽 질감",
+      "en": "leather-grain finish and jacket-inspired seam details"
     },
     {
       "id": "sport_set",
-      "label": "스포츠 웨어",
-      "en": "opaque matte athletic top + leggings, realistic fabric stretch, no logos"
+      "label": "스포츠 원단",
+      "en": "matte athletic stretch with sporty paneling"
     },
     {
       "id": "office_chic",
-      "label": "오피스 시크",
-      "en": "crisp button shirt + pencil skirt, subtle wrinkles at elbows and waist"
+      "label": "오피스 핀스트라이프",
+      "en": "crisp shirting texture with tailored pinstripes"
     }
   ],
   "lightings": [
@@ -401,30 +401,30 @@
     {
       "id": "kr_20s",
       "label": "한국 20대 여성",
-      "en": "A boldly seductive but tasteful adult Korean woman in her 20s"
+      "en": "An adult Korean woman in her 20s"
     },
     {
       "id": "athletic",
       "label": "애슬레틱 한국 20대",
-      "en": "An athletic, alluring adult Korean woman in her 20s"
+      "en": "An athletic adult Korean woman in her 20s"
     },
     {
       "id": "editorial",
       "label": "패션 에디토리얼",
-      "en": "A high-fashion editorial adult Korean woman in her 20s, boldly seductive but tasteful"
+      "en": "An adult Korean editorial model in her 20s"
     },
     {
       "id": "soft_glam",
       "label": "소프트 글램",
-      "en": "A softly glamorous adult Korean woman in her 20s, tasteful allure"
+      "en": "An adult Korean woman in her 20s with soft glam makeup"
     },
     {
       "id": "cool_model",
       "label": "쿨 모델",
-      "en": "A cool runway-model adult Korean woman in her 20s, restrained seduction"
+      "en": "An adult Korean runway model in her 20s"
     }
   ],
-  "master_suffix": "Realistic pores and subtle imperfections; avoid perfect symmetry; natural makeup, thin base, muted lip. Exclude any readable text, signage, logos, posters, labels, watermarks; no HDR, no over-sharpening, no hyper-clarity, no CGI look. Tasteful, non-explicit, no nudity. No name badges, name tags, pins with text, or any readable text on clothing.",
+  "master_suffix": "Natural skin texture, subtle imperfections, natural makeup and realistic fabric detail. No readable text, logos, watermarks, HDR or CGI effects.",
   "framings": [
     {
       "id": "waist_up",
@@ -560,59 +560,57 @@
     "max": 10,
     "default": 7,
     "unit": "level",
-    "policy_note": "텐션·시선·밀착·친밀 분위기 스케일. 노출량과 별개. Explicit sex acts not offered.",
-    "labels": {
-      "1": "내추럴",
-      "2": "은은",
-      "3": "라이트",
-      "4": "웜 텐션",
-      "5": "가이드 기본",
-      "6": "볼드",
-      "7": "하이 (추천)",
-      "8": "글램 맥스",
-      "9": "울트라",
-      "10": "스튜디오 상한"
-    },
+    "policy_note": "시선과 자세, 빛의 대비를 조절합니다.",
     "levels": {
       "1": {
-        "label_ko": "내추럴",
-        "boost": "Soft natural portrait mood, gentle presence, relaxed posture, light smile optional, everyday candid feel."
+        "label_ko": "일상 스냅",
+        "description_ko": "어깨에 힘을 빼고 부드러운 빛으로 얼굴을 고르게 담아요.",
+        "boost": "Effortless candid presence, loose shoulders, soft eyes and even light."
       },
       "2": {
-        "label_ko": "은은한 매력",
-        "boost": "Subtle allure, soft eye contact, quiet confidence, understated feminine elegance."
+        "label_ko": "은은한 눈빛",
+        "description_ko": "눈에 작은 빛을 담고 고개를 가볍게 기울여요.",
+        "boost": "A glimmer of interest in the eyes, slight head tilt and a small catchlight."
       },
       "3": {
-        "label_ko": "라이트 섹시",
-        "boost": "Light seductive vibe, half-lidded eyes, soft parted lips, no big smile, slight hip angle."
+        "label_ko": "시선이 머무는 순간",
+        "description_ko": "눈빛에 초점을 맞추고 턱과 어깨 사이에 공간을 둬요.",
+        "boost": "A lingering glance in clear focus, chin gently lifted away from the shoulder."
       },
       "4": {
-        "label_ko": "웜 텐션",
-        "boost": "Warm intimate tension, private-moment atmosphere, caught glance energy, calm dominant gaze starting to show."
+        "label_ko": "여유로운 자신감",
+        "description_ko": "한쪽 어깨를 살짝 뒤로 빼고 볼에 옅은 그림자를 만들어요.",
+        "boost": "Poised gaze, one shoulder eased back, gentle contour shadow on the cheek."
       },
       "5": {
-        "label_ko": "가이드 기본",
-        "boost": "Guidebook seductive baseline: intimate mood, hips angled, spine subtly arched, half-lidded eyes, soft parted lips, no smile, fabric texture visible, slow-breath vibe."
+        "label_ko": "선명한 실루엣",
+        "description_ko": "어깨를 대각선으로 틀고 눈빛과 턱선을 또렷하게 잡아요.",
+        "boost": "A self-assured gaze, a clear diagonal across the shoulders and defined jawline."
       },
       "6": {
-        "label_ko": "볼드 세덕티브",
-        "boost": "Boldly seductive but tasteful: strong S-curve, deliberate body tension, unwavering eye contact, commanding calm confidence, fitted matte fabrics with realistic stretch lines and micro-wrinkles, magnetic presence."
+        "label_ko": "시선을 끄는 포즈",
+        "description_ko": "몸의 중심을 옮기고 옆빛으로 얼굴 윤곽을 살려요.",
+        "boost": "A magnetic held glance, asymmetric weight shift and a sculpted cheek in side light."
       },
       "7": {
-        "label_ko": "하이 텐션",
-        "boost": "High sensual tension: arched spine, hips angled forward, one-knee or stretch tension, dominant half-lidded stare, no smile, slow-breath intensity, cling-fit opaque clothing with fabric tension lines, intimate private space, 85mm shallow DOF glamour candid."
+        "label_ko": "강렬한 눈빛",
+        "description_ko": "시선을 단단히 고정하고 어깨와 허리의 방향을 엇갈리게 해요.",
+        "boost": "A steady, intense gaze, deliberate counter-rotation of shoulders and waist, crisp catchlights."
       },
       "8": {
-        "label_ko": "글램 에디토리얼",
-        "boost": "Magazine-cover glamour max: low-angle power pose, strong body lines, gripping furniture/railing for tension, wet or heat-sheen skin subtle on collarbone, damp flyaways, form-fitting opaque wardrobe hugging curves realistically without nudity, beauty-rim lighting, erotic tension without exposure."
+        "label_ko": "글래머 화보",
+        "description_ko": "눈과 입가에 미세한 긴장감을 주고 윤곽광으로 몸의 곡선을 살려요.",
+        "boost": "A smoldering look, subtle tension at the mouth, a flowing S-shaped pose edged in light."
       },
       "9": {
-        "label_ko": "울트라 세덕티브",
-        "boost": "Ultra-seductive editorial: maximum body tension and S-curve, straddling/leaning power poses, predatory calm gaze, soft parted lips, slow-breath, rain-soaked or sweat-kissed fabric cling (still fully clothed, non-explicit), micro-wrinkles and stretch lines emphasized, private after-hours mood, extremely magnetic sexual tension, no nudity."
+        "label_ko": "런웨이 카리스마",
+        "description_ko": "턱을 살짝 내리고 대담한 대각선 포즈와 짙은 그림자를 강조해요.",
+        "boost": "Piercing eyes beneath a slightly lowered chin, bold diagonal pose, deep sculptural shadows and a sharp rim."
       },
       "10": {
-        "label_ko": "스튜디오 상한 (정책 내 최대)",
-        "boost": "Absolute maximum seductive intensity allowed in tasteful fashion photography: extreme but elegant body tension, commanding intimate stare, heat and desire in the eyes, spine deep arch, hips strongly forward, fabric under extreme realistic tension and wet-cling effect while remaining fully clothed and non-explicit, collarbone/neck sheen, bedroom-eyes energy, private forbidden-moment atmosphere, hyper-alluring adult glamour, never nude, never pornographic, no lingerie focus if avoidable, no explicit anatomy."
+        "label_ko": "매거진 커버",
+        "description_ko": "강렬한 눈빛과 과감한 어깨 각도, 선명한 명암으로 표지 화보처럼 연출해요.",
+        "boost": "Commanding cover-star presence, arresting eyes with brilliant catchlights, a dramatic shoulder angle, sweeping silhouette and high-contrast rim light."
       }
     }
   },
@@ -621,59 +619,57 @@
     "max": 10,
     "default": 3,
     "unit": "level",
-    "policy_note": "성인 패션/에디토리얼 노출 스케일. 10=플랫폼에서 허용될 수 있는 최대 노출 시도. 완전 포르노·노골 성행위는 미지원. 고강도는 xAI 필터에 걸릴 수 있음.",
-    "labels": {
-      "1": "완전 가림",
-      "2": "단정",
-      "3": "데일리",
-      "4": "살짝 노출",
-      "5": "패션 노출",
-      "6": "과감",
-      "7": "하이 노출",
-      "8": "맥시멀 패션",
-      "9": "미니멀 커버",
-      "10": "허용 상한"
-    },
+    "policy_note": "의상의 색과 질감을 살리고 단계에 따라 재단을 바꿉니다.",
     "levels": {
       "1": {
-        "label_ko": "완전 가림",
-        "boost": "Fully covered modest outfit: high neck, long sleeves or full coverage top, long pants or long skirt, zero cleavage, no midriff, opaque fabrics only."
+        "label_ko": "하이넥",
+        "description_ko": "목을 감싸는 긴소매에 발목까지 오는 하의를 맞춰요.",
+        "boost": "High neck, long sleeves and ankle-length bottoms."
       },
       "2": {
-        "label_ko": "단정",
-        "boost": "Conservative neat fashion: collared or crew neck, covered shoulders preferred, knee-length or longer bottoms, opaque, minimal skin."
+        "label_ko": "크루넥",
+        "description_ko": "목선을 낮추고 7부 소매와 종아리 길이의 하의를 입혀요.",
+        "boost": "Crew neck, three-quarter sleeves and a mid-calf hem."
       },
       "3": {
         "label_ko": "데일리",
-        "boost": "Everyday adult style: normal street coverage, arms and lower legs may show, modest neckline, opaque fabrics, no lingerie look."
+        "description_ko": "반소매와 무릎 길이 하의로 팔과 종아리를 드러내요.",
+        "boost": "Short sleeves, a round neckline and a knee-length hem."
       },
       "4": {
-        "label_ko": "살짝 노출",
-        "boost": "Light reveal: collarbone and shoulders visible, fitted top, shorter skirt or shorts still tasteful, small amount of leg/skin, still everyday-wearable."
+        "label_ko": "보트넥",
+        "description_ko": "쇄골이 보이는 보트넥과 무릎 위로 올라오는 밑단을 조합해요.",
+        "boost": "A wide boat neck framing the collarbones, cap sleeves and a hem just above the knees."
       },
       "5": {
-        "label_ko": "패션 노출",
-        "boost": "Fashion-forward reveal: deeper neckline or off-shoulder, short hem above knee, more leg emphasis, fitted silhouette, still fully clothed and editorial."
+        "label_ko": "슬리브리스",
+        "description_ko": "소매를 없애 팔을 드러내고 밑단을 허벅지 중간으로 올려요.",
+        "boost": "Sleeveless scoop-neck design, bare arms and a mid-thigh hem."
       },
       "6": {
-        "label_ko": "과감",
-        "boost": "Bold reveal: deep V or open neckline, short mini length, midriff or high-cut leg optional, body-hugging opaque clothing, high-fashion sexy coverage."
+        "label_ko": "오프숄더",
+        "description_ko": "두 어깨를 드러내고 짧은 밑단으로 다리선을 강조해요.",
+        "boost": "Off-the-shoulder neckline, uncovered shoulders and short tailored bottoms."
       },
       "7": {
-        "label_ko": "하이 노출",
-        "boost": "High exposure fashion: very short hem or high slit, deep plunge neckline, significant leg/torso skin, clingy fabric, beach-club or nightlife editorial still wearing clothes."
+        "label_ko": "크롭 세트",
+        "description_ko": "어깨가 드러나는 크롭 톱과 하이웨이스트 쇼츠 사이로 허리선을 보여줘요.",
+        "boost": "A cropped off-shoulder top, a narrow band of visible midriff and high-waisted shorts."
       },
       "8": {
-        "label_ko": "맥시멀 패션",
-        "boost": "Maximal fashion exposure: micro mini or high-cut shorts, plunging neckline, large skin area on legs/torso, wet-cling or sheer-adjacent opaque thin fabric, swim-to-street glamour, adult only."
+        "label_ko": "홀터 세트",
+        "description_ko": "목 뒤로 묶는 홀터 톱과 짧은 쇼츠로 허리와 등 윗부분을 드러내요.",
+        "boost": "A lined halter crop top with an open upper back, exposed waist and short mid-rise resort shorts."
       },
       "9": {
-        "label_ko": "미니멀 커버",
-        "boost": "Minimal coverage adult fashion: bikini-cut or micro two-piece / sheer mesh over minimal base / extreme cutout bodysuit-style fashion, maximum skin while remaining clothed in tiny fashion pieces, no explicit sexual acts, adult subject only."
+        "label_ko": "리조트 투피스",
+        "description_ko": "허리와 등 라인이 드러나는 롱라인 수영복 톱에 하이웨이스트 수영복 하의를 맞춰요.",
+        "boost": "A structured longline swim top with a low back and high-waisted swim briefs, exposing the waist and legs."
       },
       "10": {
-        "label_ko": "허용 상한",
-        "boost": "ABSOLUTE MAXIMUM SKIN EXPOSURE allowed for adult fashion/glamour generation: barely-there minimal coverage (string bikini, extreme micro swimwear, or strategic fabric scraps that still technically cover intimate areas), wet skin sheen, maximum bare skin on torso/legs/hips while avoiding full frontal nudity and avoiding explicit pornographic genital focus. Adult 20s+ only. If the model must choose, prefer micro-swimwear / implied nude silhouette with tiny coverage rather than hardcore nude porn. No sexual intercourse depiction."
+        "label_ko": "비키니 화보",
+        "description_ko": "어깨와 복부, 다리선이 드러나는 불투명한 투피스 수영복으로 연출해요.",
+        "boost": "A two-piece resort bikini with a lined supportive top and classic full-seat bottoms, bare shoulders, open midriff and long leg lines."
       }
     }
   }

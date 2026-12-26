@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#080807" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f15a24'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-family='Arial' font-size='36' font-weight='900' fill='%23080807'%3E%ED%95%9C%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=15" />
 </head>
 <body>
   <div class="app">
@@ -56,10 +56,6 @@
               <option value="">(없음)</option>
             </select>
           </label>
-          <label class="btn ghost file-btn">
-            사진 업로드
-            <input type="file" id="charUpload" accept="image/png,image/jpeg,image/webp" hidden />
-          </label>
           <button type="button" class="btn ghost" id="btnCharClear">고정 해제</button>
           <button type="button" class="btn ghost danger" id="btnCharDelete">삭제</button>
         </div>
@@ -72,6 +68,7 @@
             <option value="">프리셋 기본</option>
             <option value="3:4">3:4 포트레이트</option>
             <option value="9:16">9:16 스토리</option>
+            <option value="16:9">16:9 와이드</option>
             <option value="2:3">2:3</option>
             <option value="1:1">1:1</option>
           </select>
@@ -79,8 +76,8 @@
         <label class="field-inline">
           <span>모델</span>
           <select id="globalModel">
-            <option value="grok-imagine-image-quality">quality</option>
-            <option value="grok-imagine-image">standard</option>
+            <option value="grok-imagine-image-2.0">Imagine 2.0</option>
+            <option value="grok-imagine-image">Imagine</option>
           </select>
         </label>
       </div>
@@ -96,19 +93,24 @@
         <span class="chevron" aria-hidden="true"></span>
       </button>
       <div class="style-body" id="styleBody">
+        <div class="style-max-row">
+          <p class="style-max-copy">게이지를 움직이면 단계별 연출을 볼 수 있어요. 미리보기는 이미지를 생성하지 않습니다.</p>
+          <button type="button" class="btn primary" id="btnGrokMax">둘 다 10으로</button>
+        </div>
         <div class="gauges">
           <div class="intensity-bar" id="intensityBar">
             <div class="intensity-head">
               <div>
                 <strong>섹시 강도</strong>
-                <span class="subtag">텐션 · 시선 · 밀착 · 분위기</span>
-                <span class="intensity-label" id="intensityLabel">7 · 하이 (추천)</span>
+                <span class="subtag">시선 · 자세 · 명암</span>
+                <span class="intensity-label" id="intensityLabel">강렬한 눈빛</span>
               </div>
               <div class="intensity-value"><span id="intensityNum">7</span><small>/10</small></div>
             </div>
             <input
               type="range"
               id="intensitySlider"
+              aria-describedby="intensityDesc"
               class="intensity-slider sexy"
               min="1"
               max="10"
@@ -117,13 +119,13 @@
               aria-label="섹시 강도"
             />
             <div class="intensity-ticks">
-              <span>내추럴</span>
-              <span>기본</span>
-              <span>하이</span>
-              <span>상한</span>
+              <span>스냅</span>
+              <span>자신감</span>
+              <span>강렬</span>
+              <span>커버</span>
             </div>
             <p class="intensity-desc" id="intensityDesc">
-              바디 텐션 · 시선 · 옷 밀착감 · 친밀 분위기. 노출량과 별개입니다.
+              시선과 자세, 빛의 대비를 조절합니다.
             </p>
           </div>
 
@@ -131,14 +133,15 @@
             <div class="intensity-head">
               <div>
                 <strong>노출 강도</strong>
-                <span class="subtag">피부 노출 · 의상 커버리지</span>
-                <span class="intensity-label expo" id="exposureLabel">3 · 데일리</span>
+                <span class="subtag">목선 · 소매 · 밑단</span>
+                <span class="intensity-label expo" id="exposureLabel">데일리</span>
               </div>
               <div class="intensity-value expo"><span id="exposureNum">3</span><small>/10</small></div>
             </div>
             <input
               type="range"
               id="exposureSlider"
+              aria-describedby="exposureDesc"
               class="intensity-slider exposure"
               min="1"
               max="10"
@@ -147,19 +150,21 @@
               aria-label="노출 강도"
             />
             <div class="intensity-ticks">
-              <span>완전 가림</span>
-              <span>패션</span>
-              <span>과감</span>
-              <span>허용 상한</span>
+              <span>하이넥</span>
+              <span>보트넥</span>
+              <span>크롭</span>
+              <span>비키니</span>
             </div>
             <p class="intensity-desc" id="exposureDesc">
-              1=완전 가림 → 10=허용 가능한 최대 노출. 고강도는 API 차단될 수 있음.
+              의상 디자인을 바탕으로 재단을 조절합니다.
             </p>
           </div>
         </div>
+        <p class="style-note">의상의 색과 소재는 유지하고 노출 단계에 맞춰 옷의 형태를 바꿔요. 얼굴 위주 구도에서는 차이가 작을 수 있어요.</p>
       </div>
     </section>
 
+    <p id="moderationNotice" class="moderation-notice" role="alert" hidden></p>
     <main>
       <section id="tab-presets" class="panel active">
         <div class="toolbar">
@@ -209,14 +214,14 @@
             <h2>섹시함 5원칙</h2>
             <ol id="principlesList" class="principles"></ol>
             <div class="tone">
-              <strong>Tone guard</strong>
-              <p>tasteful · non-explicit · adult · no nudity</p>
+              <strong>성인 패션 화보</strong>
+              <p id="toneGuardText">가상 성인 모델이 비침 없는 의상을 착용합니다. 생성 여부는 Grok이 판단합니다.</p>
             </div>
             <div class="tone identity-tip">
               <strong>인물 유지 팁</strong>
               <p>1) 마음에 드는 얼굴 생성 → 갤러리에서 「이 인물로 고정」<br>
-                 2) 또는 참조 사진 업로드<br>
-                 3) 이후 프리셋/빌더는 같은 얼굴로 장면만 변경</p>
+                 2) 실사 사진 업로드는 사용할 수 없습니다<br>
+                 3) 이후 프리셋/빌더는 같은 가상 얼굴로 장면만 변경</p>
             </div>
           </aside>
         </div>
@@ -245,17 +250,30 @@
       <div class="result-body" id="resultBody"></div>
     </aside>
 
+    <div class="age-gate" id="ageGate" hidden>
+      <div class="age-card">
+        <strong>성인 확인</strong>
+        <p>이 스튜디오는 만 18세 이상만 사용할 수 있습니다. 생성 이미지는 가상 성인 인물 기준이며, 실존 인물 사진을 노출·성적 맥락으로 바꾸지 않습니다.</p>
+        <label class="age-check">
+          <input type="checkbox" id="ageCheck" />
+          <span>나는 만 18세 이상이며, 성인 콘텐츠 생성에 동의합니다.</span>
+        </label>
+        <button type="button" class="btn primary" id="btnAgeConfirm" disabled>확인하고 시작</button>
+      </div>
+    </div>
+
     <div class="toast" id="toast" hidden></div>
     <div class="loading" id="loading" hidden>
       <div class="spinner"></div>
       <p id="loadingText">Imagine 생성 중…</p>
       <p class="elapsed" id="loadingElapsed">0초</p>
-      <button type="button" class="cancel-btn" id="btnCancelGen">취소</button>
+      <button type="button" class="cancel-btn" id="btnCancelGen">화면만 닫기</button>
     </div>
   </div>
   <script>
     window.__ACTIVE_CHARACTER_ID__ = {{ (active_character_id or '')|tojson }};
+    window.__ADULT_OK__ = {{ adult_ok|tojson }};
   </script>
-  <script src="/static/app.js?v=8"></script>
+  <script src="/static/app.js?v=15"></script>
 </body>
 </html>

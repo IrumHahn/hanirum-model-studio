@@ -16,7 +16,7 @@ from uuid import uuid4
 from auth import get_session
 
 API_BASE = "https://api.x.ai/v1"
-DEFAULT_MODEL = "grok-imagine-image-quality"
+DEFAULT_MODEL = "grok-imagine-image-2.0"
 ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT / "output"
 META_PATH = OUTPUT_DIR / "gallery.json"
@@ -70,65 +70,93 @@ def _save_gallery(items: list[dict[str, Any]]) -> None:
     META_PATH.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+class ModerationError(ImagineError):
+    def __init__(self):
+        super().__init__(
+            "Grok이 콘텐츠 정책에 따라 이미지를 차단했습니다. "
+            "프리셋이나 추가 지시를 검토해 주세요. 차단된 요청은 다시 보내지 않습니다.",
+            status=422,
+        )
+
+
+def _is_moderated(body: Any) -> bool:
+    if isinstance(body, dict):
+        if body.get("respect_moderation") is False or body.get("moderated") is True:
+            return True
+        return any(_is_moderated(body.get(k)) for k in ("error", "code", "message", "type", "detail", "finish_reason"))
+    if isinstance(body, str):
+        detail = body.lower().replace("_", " ").replace("-", " ")
+        return any(term in detail for term in (
+            "moderated", "moderation", "content policy", "content filter", "rejected by content",
+            "safety filter", "policy violation", "safety violation", "nsfw",
+        ))
+    return False
+
+
 def _api_request(method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
-    session = get_session()
     data = None if payload is None else json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        f"{API_BASE}{path}",
-        data=data,
-        method=method,
-        headers={
-            "Authorization": f"Bearer {session.access_token}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            raw = resp.read().decode("utf-8")
-            return json.loads(raw) if raw else {}
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")
+    session = get_session()
+    for attempt in range(2):
+        req = urllib.request.Request(
+            f"{API_BASE}{path}",
+            data=data,
+            method=method,
+            headers={
+                "Authorization": f"Bearer {session.access_token}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+        )
         try:
-            parsed = json.loads(err_body)
-        except json.JSONDecodeError:
-            parsed = err_body
-        if exc.code in (401, 403):
-            session = get_session(force_refresh=True)
-            req2 = urllib.request.Request(
-                f"{API_BASE}{path}",
-                data=data,
-                method=method,
-                headers={
-                    "Authorization": f"Bearer {session.access_token}",
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                },
-            )
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                result = json.loads(resp.read() or b"{}")
+            return result
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
             try:
-                with urllib.request.urlopen(req2, timeout=180) as resp:
-                    raw = resp.read().decode("utf-8")
-                    return json.loads(raw) if raw else {}
-            except urllib.error.HTTPError as exc2:
-                err_body2 = exc2.read().decode("utf-8", errors="replace")
-                try:
-                    parsed2 = json.loads(err_body2)
-                except json.JSONDecodeError:
-                    parsed2 = err_body2
-                raise ImagineError(
-                    f"이미지 API 인증 실패 ({exc2.code}). `grok login` 후 다시 시도하세요.",
-                    status=exc2.code,
-                    body=parsed2,
-                ) from exc2
-        msg = f"이미지 API 오류 ({exc.code})"
-        if isinstance(parsed, dict):
-            detail = parsed.get("error") or parsed.get("message") or parsed
-            msg = f"{msg}: {detail}"
-        else:
-            msg = f"{msg}: {parsed[:400]}"
-        raise ImagineError(msg, status=exc.code, body=parsed) from exc
-    except urllib.error.URLError as exc:
-        raise ImagineError(f"네트워크 오류: {exc}") from exc
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                parsed = raw
+            if _is_moderated(parsed):
+                raise ModerationError() from exc
+            if exc.code == 401:
+                if attempt == 0:
+                    renewed = get_session(force_refresh=True)
+                    if renewed.access_token != session.access_token:
+                        session = renewed
+                        continue
+                msg = "Grok 인증이 만료되었습니다. 터미널에서 grok login으로 다시 로그인해 주세요."
+            elif exc.code == 403:
+                msg = "Grok에서 요청을 거부했습니다(403). 계정의 이미지 모델 사용 권한을 확인해 주세요."
+            else:
+                detail = parsed
+                if isinstance(parsed, dict):
+                    detail = parsed.get("error") or parsed.get("message") or parsed
+                msg = f"이미지 API 오류 ({exc.code}) · {str(detail)[:400]}"
+            raise ImagineError(msg, status=exc.code, body=parsed) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise ImagineError(f"네트워크 오류: {exc}") from exc
+
+
+def _request_images(path: str, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Retry only when an API explicitly rejects an optional formatting field."""
+    while True:
+        try:
+            response = _api_request("POST", path, payload)
+            break
+        except ImagineError as exc:
+            detail = str(exc.body).lower()
+            optional = ("aspect_ratio", "response_format") if path == "/images/edits" else ("response_format",)
+            rejected = next((k for k in optional if k in payload and k in detail), None)
+            if exc.status != 400 or not rejected:
+                raise
+            payload = {k: v for k, v in payload.items() if k != rejected}
+
+    data = response.get("data") or []
+    allowed = [item for item in data if not _is_moderated(item)]
+    if _is_moderated(response) or (data and not allowed):
+        raise ModerationError()
+    return allowed
 
 
 def _download_bytes(url: str) -> bytes:
@@ -251,17 +279,8 @@ def generate_image(
         "response_format": "b64_json",
     }
 
-    try:
-        result = _api_request("POST", "/images/generations", payload)
-    except ImagineError as exc:
-        if exc.status == 400:
-            payload.pop("response_format", None)
-            result = _api_request("POST", "/images/generations", payload)
-        else:
-            raise
-
     return _persist_response_images(
-        result.get("data") or [],
+        _request_images("/images/generations", payload),
         prompt=prompt,
         model=model,
         aspect_ratio=aspect_ratio,
@@ -305,25 +324,8 @@ def edit_image(
     if ratio and ratio != "auto":
         payload["aspect_ratio"] = ratio
 
-    try:
-        result = _api_request("POST", "/images/edits", payload)
-    except ImagineError as exc:
-        if exc.status == 400:
-            # retry without aspect_ratio / response_format variations
-            payload.pop("aspect_ratio", None)
-            try:
-                result = _api_request("POST", "/images/edits", payload)
-            except ImagineError as exc2:
-                if exc2.status == 400:
-                    payload.pop("response_format", None)
-                    result = _api_request("POST", "/images/edits", payload)
-                else:
-                    raise
-        else:
-            raise
-
     return _persist_response_images(
-        result.get("data") or [],
+        _request_images("/images/edits", payload),
         prompt=prompt,
         model=model,
         aspect_ratio=ratio,
