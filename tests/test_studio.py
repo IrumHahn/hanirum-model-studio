@@ -123,6 +123,30 @@ class ResponseTests(unittest.TestCase):
                 self.request.assert_called_once()
                 self.session.assert_called_once_with()
 
+    def test_grok_content_moderated_stops_the_studio_request(self):
+        self.request.side_effect = api_error(400, {
+            "code": "imagine:content-moderated",
+            "error": "Generated image rejected by content moderation.",
+            "usage": {"cost_in_usd_ticks": 400000000},
+        })
+        with (
+            patch.object(app, "adult_consent_ok", return_value=True),
+            patch.object(app, "get_active_default", return_value=None),
+            patch.object(imagine, "_persist_response_images") as save,
+        ):
+            with self.assertRaises(HTTPException) as error:
+                app.api_generate_preset(app.GeneratePresetBody(preset_id=23, intensity=10, exposure=10))
+            self.assertEqual(error.exception.status_code, 422)
+            self.assertEqual(error.exception.detail["code"], "moderated")
+            self.request.assert_called_once()
+            request = self.request.call_args.args[0]
+            self.assertEqual(request.full_url, "https://api.x.ai/v1/images/generations")
+            payload = json.loads(request.data)
+            self.assertEqual(payload["model"], imagine.DEFAULT_MODEL)
+            self.assertIn(engine.intensity_meta(10)["boost"], payload["prompt"])
+            self.assertIn(engine.exposure_meta(10)["boost"], payload["prompt"])
+            save.assert_not_called()
+
     def test_moderated_image_is_not_saved_or_downloaded(self):
         for payload in [
             {"data": [{"respect_moderation": False, "url": "https://example.invalid"}]},
