@@ -1,116 +1,43 @@
-# 한이룸의 모델 스튜디오
+# Velvet Studio
 
-로컬 전용 AI 모델 이미지 스튜디오입니다.
-**Grok CLI 로그인만** 되어 있으면 바로 쓸 수 있습니다. (`XAI_API_KEY` 불필요)
+가상 성인 모델의 패션 화보를 만드는 개인용 스튜디오입니다. 이미지 생성과 모델 고정 촬영에 Grok Imagine 2.0을 씁니다. Python 3.11 이상과 이미지 생성 권한이 있는 Grok CLI 계정이 필요합니다.
 
-- 인물 유지 (Identity Lock) — 스튜디오에서 생성한 가상 얼굴만 고정
-- 프리셋 장면 프롬프트
-- 커스텀 슬롯 빌더 (표정·포즈·헤어·의상·조명 등)
-- 섹시 강도 / 노출 강도 조절
-- 생성 결과는 내 PC `output/` 에만 저장
-- 만 18세 이상 확인 후에만 생성
+## 실행
 
-## 사전 준비
-
-1. [Grok CLI](https://docs.x.ai/) 설치 후 로그인
-
-```bash
-grok login
-```
-
-로그인 정보는 **내 컴퓨터의** `~/.grok/auth.json` 에만 저장됩니다. 이 저장소에는 포함되지 않습니다.
-
-2. Python 3.10+
-
-## 설치 & 실행
-
-```bash
-git clone https://github.com/IrumHahn/hanirum-model-studio.git
-cd hanirum-model-studio
-
+```sh
 python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+grok login
 python app.py
 ```
 
-브라우저: [http://127.0.0.1:8766](http://127.0.0.1:8766)
+[로컬 스튜디오](http://127.0.0.1:8768/)에서 콘셉트를 고르고 포즈와 의상 색을 정합니다. 섹시 강도는 시선과 자세, 윤곽광을 조절하고 노출 강도는 하이넥부터 불투명한 하이컷 비키니까지 의상 디자인을 조절합니다. 기본값은 두 항목 모두 10입니다. 세부 설정에서 모델, 구도, 사진 톤, 해상도와 최종 프롬프트를 확인할 수 있습니다.
 
-상단 인증 배지에 본인 Grok 계정이 보이면 준비 완료입니다.
+첫 촬영 시 성인 여부와 사용량 차감에 동의하면 한 번에 한 장씩 요청합니다. Grok의 정책으로 결과가 차단될 수 있고 이 경우에도 사용량이 기록될 수 있습니다. 차단된 작업은 자동 재전송하지 않습니다. 완성한 화보는 보관함에서 다운로드하거나 다음 촬영의 얼굴 참조로 선택할 수 있습니다.
 
-## 사용 흐름
+## 개인용 설치
 
-1. 성인 확인
-2. 프리셋 선택 또는 커스텀 빌더 조합
-3. 섹시 강도와 노출 강도를 조절하고 미리보기로 확인한 뒤 생성
-4. 갤러리에서 확인 · 「이 인물로 고정」으로 가상 캐릭터 등록
+서버는 127.0.0.1에 바인딩됩니다. Grok 인증에는 Mac의 기존 CLI 세션을 사용합니다. 사진과 설정, 즐겨찾기는 전용 SQLite 파일에 저장합니다. 한 사용자가 한 프로세스로 실행하는 구조입니다.
 
-### 스타일 컨트롤
+| 환경 변수 | 용도 |
+|---|---|
+| `VELVET_PORT` | 로컬 HTTP 포트. 기본값은 8768 |
+| `VELVET_DATA` | 보관함과 콘셉트 예시 경로. 기본값은 프로젝트의 `output` |
+| `VELVET_SITE` | 링크 미리보기와 요청 검증에 사용하는 서비스 주소 |
+| `VELVET_OWNER` | Tailscale Serve를 사용하는 경우 접속할 소유자의 로그인 이름 |
 
-두 게이지를 1~10단계로 조절할 수 있습니다. **둘 다 10으로**를 눌러도 자동으로 생성되지는 않습니다.
+비공개 HTTPS로 사용할 때는 `VELVET_SITE`와 `VELVET_OWNER`를 설정하고 Tailscale Serve가 사용자 정보를 전달하도록 구성하세요. 외부 접속에 사용할 때는 신뢰하는 프록시를 통해서만 이 Mac의 세션에 접근할 수 있도록 설정합니다.
 
-- 섹시 강도는 자연스러운 스냅에서 강한 시선과 윤곽광을 강조한 표지 화보까지 표정과 자세, 명암을 바꿉니다.
-- 노출 강도는 하이넥 긴소매에서 불투명한 투피스 수영복까지 옷의 재단을 바꿉니다. 프리셋이나 의상 슬롯은 색상과 소재의 기준입니다. 얼굴 위주 구도에서는 옷의 변화가 잘 보이지 않을 수 있습니다.
-- 프리셋과 빌더의 미리보기는 Grok에 요청을 보내지 않습니다. 추가 지시는 그대로 반영되므로 의상이나 표정 지시가 서로 충돌하는지 확인하세요.
-- Grok이 차단한 요청은 자동으로 다시 보내지 않습니다. 로그인 만료 및 모델 접근 오류는 별도로 안내합니다.
+개인 사진과 보관함은 Git에서 제외합니다. 설치본마다 선택적으로 `VELVET_DATA/looks/`에 `pool.jpg`, `light.jpg`, `city.jpg`, `coast.jpg`, `court.jpg`, `noir.jpg`, `loft.jpg`, `island.jpg`를 두면 콘셉트 카드에 표시됩니다. 이 파일은 화면 예시로만 씁니다.
 
-## 인증 방식
+## 로컬 테스트
 
-| 항목 | 설명 |
-|------|------|
-| 방식 | Grok CLI OIDC (`~/.grok/auth.json`) |
-| API 키 | 필요 없음 |
-| 토큰 갱신 | 만료 임박 시 `grok models`로 CLI 세션 갱신 후 유효기간 확인 |
-| 저장소 | 토큰·개인 이미지는 **커밋하지 않음** |
-
-## 로컬에만 남는 것
-
-다음 경로는 `.gitignore` 로 제외됩니다.
-
-- `output/` — 생성 이미지 · 갤러리
-- `references/` — 인물 고정용 참조 이미지
-- `data/characters.json` — 내 캐릭터 목록
-- `data/adult_consent.json` — 기기의 성인 확인 여부
-- `data/active_character.json` — 활성 인물
-
-클론 직후에는 빈 상태로 시작됩니다.
-
-## 모델
-
-- `grok-imagine-image-2.0` (기본)
-- `grok-imagine-image`
-
-## 콘텐츠 정책
-
-성인 가상 인물의 패션·글램·수영복 화보를 다룹니다. 모든 단계에 불투명한 의상을 지정합니다.
-성행위, 미성년, 실존 인물 사진의 노출·성적 편집은 지원하지 않습니다.
-고노출은 xAI 정책에 의해 차단될 수 있습니다.
-생성·사용 책임은 사용자에게 있습니다.
-
-## 폴더 구조
-
-```
-hanirum-model-studio/
-├── app.py                 # FastAPI 서버 (port 8766)
-├── auth.py                # ~/.grok/auth.json 리더
-├── imagine.py             # Grok Imagine API
-├── characters.py          # 로컬 인물 레지스트리
-├── prompt_engine.py
-├── data/
-│   ├── presets.json       # 공유 프리셋
-│   └── principles.json    # 공유 원칙 데이터
-├── templates/
-├── static/
-├── references/            # (로컬) 참조 사진
-└── output/                # (로컬) 생성 결과
+```sh
+python -m pip install httpx2
+python -m unittest discover -s tests -v
 ```
 
-## 로컬 검증
+테스트는 임시 보관함과 모의 HTTP 응답을 사용합니다. 800개 강도 조합, 생성 요청, 모델 고정, 중복 방지, 차단과 오류 처리, 저장 및 다운로드를 검증합니다.
 
-`python -m unittest discover -s tests -v`로 프리셋별 100개 게이지 조합, 미리보기와 생성의 일치, 로그인 및 차단 응답을 검사합니다. 실제 이미지를 생성하지 않습니다.
-
-## 라이선스
-
-MIT — 자유롭게 포크·수정·배포하세요.
-Grok / xAI 서비스 이용은 각 서비스 약관을 따릅니다.
+서체는 Pretendard와 Bodoni Moda를 사용합니다. 라이선스는 `static/fonts`에 포함돼 있습니다.

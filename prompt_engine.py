@@ -1,329 +1,132 @@
-"""Prompt builder based on Super Real Sexy guidebooks."""
+"""Velvet's editorial catalogue and the shared preview / capture recipe."""
 
-from __future__ import annotations
+from typing import Literal
+from uuid import UUID
 
-import json
-import random
-from pathlib import Path
-from typing import Any
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
+# Each concept owns its location and light. The controls own pose, expression and clothing.
+SCENES = {
+    "pool": ("풀사이드", "Poolside", "a palm-lined resort swimming pool, late afternoon sun, sparkling turquoise reflections and warm highlights on skin"),
+    "light": ("선라이트", "Sunlight", "a quiet sunlit loft, window blinds casting bands of golden light across a plaster wall"),
+    "city": ("네온 시티", "Neon City", "the back seat of a parked city cab, pink and emerald neon reflected in rain-specked glass"),
+    "coast": ("오션 뷰", "Ocean View", "a sun-bleached wooden terrace by the ocean, a fine sea breeze and low hazy morning light"),
+    "court": ("테니스 클럽", "Court Club", "an empty green tennis court at dusk, a racket and ball in the background, warm stadium lights"),
+    "noir": ("미드나잇", "Midnight", "an elegant car at a hotel arrival court at midnight, amber streetlights and deep soft shadows"),
+    "loft": ("실크 룸", "Silk Room", "a fitting room framed by velvet curtains and warm lights, a narrow ribbon of reflected light"),
+    "island": ("선셋 베이", "Sunset Bay", "a minimalist seaside villa balcony, apricot sunset on the ocean and a soft warm breeze"),
+}
 
-# Builder slot keys exposed to API/UI
-SLOT_KEYS = [
-    "subjects",
-    "expressions",
-    "poses",
-    "framings",
-    "hair",
-    "locations",
-    "wardrobes",
-    "lightings",
-    "moods",
-    "cameras",
-    "films",
+DIRECTIONS = [
+    ("편안한 미소", "Soft open smile, relaxed shoulders, diffused fill."),
+    ("은은한 시선", "A hint of a smile, a glance to the side, soft catchlights."),
+    ("여유로운 눈빛", "An easy unhurried gaze toward the lens, slight head tilt, luminous cheeks."),
+    ("자연스러운 자신감", "A confident steady gaze with a lifted chin and gentle side light."),
+    ("깊은 시선", "Hold eye contact, a quiet knowing smile with one shoulder angled back, defined shadow."),
+    ("매혹적인 표정", "Magnetic eyes, a faint asymmetric smile, a subtle turn of the shoulders and sculpted cheekbones."),
+    ("글래머 화보", "Glamorous, poised eye contact, slightly lowered chin, a bold shoulder line and luminous contour light."),
+    ("강렬한 눈맞춤", "Intense eye contact, a slow turn toward the lens, strong diagonal silhouette, rich contrast and glossy highlights."),
+    ("시네마틱 무드", "A smoldering look, confident posture, dramatic over-the-shoulder light and striking cinematic contrast."),
+    ("대담한 커버 화보", "Sensual high-fashion cover portrait. Arresting direct gaze, a poised half-smile, a bold diagonal shoulder line, sculptural posture and a vivid rim of light framing the silhouette."),
 ]
 
+CUTS = [
+    ("하이넥 수트", "tailored high-neck long-sleeve jumpsuit with full-length trousers"),
+    ("슬림 롱 드레스", "fitted long dress with three-quarter sleeves and a round neckline"),
+    ("미디 드레스", "short sleeve midi dress with a wide boat neckline"),
+    ("슬리브리스", "sleeveless fitted knee-length dress with a square neckline"),
+    ("미니 드레스", "off-the-shoulder fitted mini dress with a mid-thigh hem"),
+    ("홀터 미니", "open-shoulder halter mini dress with an open upper back and a short hem"),
+    ("크롭 톱 · 쇼츠", "halter crop top with high-waisted shorts, a band of midriff visible"),
+    ("리조트 투피스", "lined cropped bandeau top and fitted low-waist resort shorts"),
+    ("컷아웃 모노키니", "a sculpted one-piece swimsuit with an open back, bold waist cutouts and a high leg line, secure full coverage at bust and seat"),
+    ("하이컷 비키니", "a two-piece high-cut bikini, structured fully lined plunge swim top with secure straps and matching low-rise, full-seat briefs, open back and bare midriff"),
+]
 
-def _load_json(name: str) -> Any:
-    path = DATA_DIR / name
-    with path.open(encoding="utf-8") as f:
-        return json.load(f)
-
-
-def load_principles() -> dict[str, Any]:
-    return _load_json("principles.json")
-
-
-def load_presets() -> list[dict[str, Any]]:
-    return _load_json("presets.json")
-
-
-def get_preset(preset_id: int) -> dict[str, Any] | None:
-    for item in load_presets():
-        if int(item["id"]) == int(preset_id):
-            return item
-    return None
-
-
-def list_builder_options() -> dict[str, Any]:
-    p = load_principles()
-    return {k: p.get(k, []) for k in SLOT_KEYS}
-
-
-def _pick(options: list[dict[str, Any]], option_id: str | None) -> dict[str, Any] | None:
-    if not options:
-        return None
-    if option_id:
-        for item in options:
-            if item.get("id") == option_id:
-                return item
-    return options[0]
-
-
-def clamp_level(level: int | float | None, config_key: str, default: int = 5) -> int:
-    p = load_principles().get(config_key, {})
-    lo = int(p.get("min", 1))
-    hi = int(p.get("max", 10))
-    if level is None:
-        return int(p.get("default", default))
-    try:
-        n = int(round(float(level)))
-    except (TypeError, ValueError):
-        n = int(p.get("default", default))
-    return max(lo, min(hi, n))
-
-
-def clamp_intensity(level: int | float | None) -> int:
-    return clamp_level(level, "sexy_intensity", default=7)
+POSES = {
+    "stand": ("스탠딩", "Standing tall with weight on one leg and one hand sweeping hair away from the face"),
+    "sit": ("앉기", "Seated sideways on a seat appropriate to the setting, hands resting lightly, shoulders turned toward the camera"),
+    "lean": ("기대기", "Leaning with one shoulder against a nearby surface, one hand resting lightly on it"),
+    "walk": ("워킹", "In mid-stride with a natural arm swing, one foot forward, a trace of motion in the hair"),
+}
+COLORS = {
+    "black": ("블랙", "jet black", "#242426"),
+    "cream": ("아이보리", "pearl ivory", "#f5eddf"),
+    "red": ("레드", "cherry red", "#cf3944"),
+    "rose": ("로즈", "rose pink", "#e29da8"),
+    "blue": ("코발트", "cobalt blue", "#526cc0"),
+    "teal": ("딥 그린", "deep emerald green", "#2e7266"),
+    "gold": ("샴페인", "champagne gold", "#c9a275"),
+}
+MODELS = {
+    "seoul": ("내추럴", "a 28-year-old Korean woman with loose dark hair and natural makeup"),
+    "bob": ("시크", "a 30-year-old Korean woman with a short sleek black bob, defined brows and elegant makeup"),
+    "honey": ("브론즈", "a 29-year-old Mediterranean woman with warm olive skin and long honey-brown waves"),
+    "curly": ("글램", "a 32-year-old Black woman with dark curls, radiant deep brown skin and golden eye makeup"),
+}
+FRAMING = {
+    "three": ("허벅지까지", "Three-quarter portrait, head through mid-thigh"),
+    "full": ("전신", "Full-length composition with head and feet inside the frame"),
+    "waist": ("상반신", "Waist-up portrait with the eyes in tack-sharp focus"),
+    "close": ("클로즈업", "Beauty close-up, head and shoulders only"),
+}
+FILMS = {
+    "film": ("필름", "Fine-grained color negative film, gently rolled highlights and rich, warm shadows"),
+    "clean": ("클린", "Clean contemporary fashion photography with crisp fabrics and true-to-life color"),
+    "cinema": ("시네마", "Atmospheric cinema still, deep blacks, warm tones and a hint of halation"),
+    "mono": ("흑백", "Monochrome silver gelatin print, black and white with velvety shadows"),
+}
+RATIOS = ("3:4", "9:16", "1:1", "16:9")
+OPTIONS = {"scene": SCENES, "pose": POSES, "color": COLORS, "model": MODELS, "frame": FRAMING, "film": FILMS}
 
 
-def clamp_exposure(level: int | float | None) -> int:
-    return clamp_level(level, "exposure_intensity", default=3)
+class Styling(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scene: str = "pool"
+    pose: str = "stand"
+    color: str = "black"
+    model: str = "seoul"
+    frame: str = "three"
+    film: str = "film"
+    intensity: int = Field(default=10, ge=1, le=10, strict=True)
+    exposure: int = Field(default=10, ge=1, le=10, strict=True)
+    ratio: Literal["3:4", "9:16", "1:1", "16:9"] = "3:4"
+    resolution: Literal["1k", "2k"] = "1k"
+    reference: UUID | None = None
+
+    @field_validator(*OPTIONS)
+    @classmethod
+    def known_option(cls, value, info):
+        if value not in OPTIONS[info.field_name]:
+            raise ValueError("목록에서 선택해 주세요.")
+        return value
 
 
-def _level_meta(config_key: str, level: int | float | None = None, default: int = 5) -> dict[str, Any]:
-    cfg = load_principles().get(config_key, {})
-    n = clamp_level(level, config_key, default=default)
-    levels = cfg.get("levels", {})
-    entry = levels.get(str(n), {})
-    labels = {k: item["label_ko"] for k, item in levels.items()}
+def catalogue():
     return {
-        "level": n,
-        "min": int(cfg.get("min", 1)),
-        "max": int(cfg.get("max", 10)),
-        "default": int(cfg.get("default", default)),
-        "label_ko": entry.get("label_ko") or labels.get(str(n)) or f"Lv.{n}",
-        "boost": entry.get("boost", ""),
-        "policy_note": cfg.get("policy_note", ""),
-        "labels": labels,
-        "descriptions": {k: item.get("description_ko", "") for k, item in levels.items()},
+        "defaults": Styling().model_dump(mode="json"),
+        "scenes": [{"id": k, "name": v[0], "title": v[1]} for k, v in SCENES.items()],
+        "choices": {key: {k: v[0] for k, v in group.items()} for key, group in OPTIONS.items()},
+        "swatches": {k: v[2] for k, v in COLORS.items()},
+        "directions": [d[0] for d in DIRECTIONS],
+        "cuts": [c[0] for c in CUTS],
+        "ratios": RATIOS,
     }
 
 
-def intensity_meta(level: int | float | None = None) -> dict[str, Any]:
-    return _level_meta("sexy_intensity", level, default=7)
-
-
-def exposure_meta(level: int | float | None = None) -> dict[str, Any]:
-    return _level_meta("exposure_intensity", level, default=3)
-
-
-def apply_tone_guard(prompt: str, *, exposure_level: int | float | None = 3) -> str:
-    """Coverage stays mandatory at every step, including the highest."""
-    guard = load_principles()["tone_guard"]["append_if_missing"]
-    return prompt.strip() if guard in prompt else f"{prompt.strip()} {guard}".strip()
-
-
-def apply_sexy_intensity(
-    prompt: str,
-    level: int | float | None = None,
-    *,
-    apply_guard: bool = False,
-    exposure_level: int | float | None = 3,
-) -> tuple[str, dict[str, Any]]:
-    meta = intensity_meta(level)
-    prompt = f"{prompt.strip()} Direction: {meta['boost']}"
-    if apply_guard:
-        prompt = apply_tone_guard(prompt, exposure_level=exposure_level)
-    return prompt, meta
-
-
-def apply_exposure_intensity(
-    prompt: str,
-    level: int | float | None = None,
-    *,
-    apply_guard: bool = False,
-) -> tuple[str, dict[str, Any]]:
-    meta = exposure_meta(level)
-    prompt = f"{prompt.strip()} Wardrobe cut: {meta['boost']}"
-    if apply_guard:
-        prompt = apply_tone_guard(prompt, exposure_level=meta["level"])
-    return prompt, meta
-
-
-def apply_style_controls(
-    prompt: str,
-    *,
-    intensity: int | float | None = None,
-    exposure: int | float | None = None,
-) -> tuple[str, dict[str, Any], dict[str, Any]]:
-    """Keep the scene and identity first, then independently set direction and cut."""
-    prompt, sexy_info = apply_sexy_intensity(prompt, intensity)
-    prompt, exp_info = apply_exposure_intensity(prompt, exposure, apply_guard=True)
-    return prompt, sexy_info, exp_info
-
-
-def with_identity_lock(
-    prompt: str,
-    *,
-    character_name: str | None = None,
-    exposure_level: int | float | None = 3,
-) -> str:
-    """Prefix identity-lock instructions for image-edit consistency.
-
-    Note: character_name is intentionally NOT injected into the image prompt.
-    """
-    del character_name  # metadata only — never render as on-image text
-    p = load_principles()
-    prefix = p.get("identity_lock_prefix") or (
-        "CRITICAL IDENTITY LOCK: Preserve the exact same woman from the reference image. "
-        "Keep identical face structure, eyes, nose, lips, skin tone, and hair identity only. "
-        "Only change pose, outfit, location, lighting, and camera as described. "
+def compose(s: Styling) -> str:
+    subject = (
+        "The same fictional adult woman as in the reference. Preserve her facial features, age and hair only"
+        if s.reference else f"One fictional adult model, {MODELS[s.model][1]}"
     )
-    no_badge = p.get("identity_no_badge") or (
-        "Do NOT copy name badges, nameplates, pins, stickers, lanyards, or any readable text "
-        "from the reference. Clean clothing with no name tags, no Korean/English text on fabric, "
-        "no labels, no watermarks."
-    )
-    # Do not tone_guard here — final guard applied after intensity/exposure
-    return f"{prefix} {no_badge} {prompt}".strip()
-
-
-def build_custom_prompt(
-    *,
-    subject_id: str | None = None,
-    expression_id: str | None = None,
-    pose_id: str | None = None,
-    framing_id: str | None = None,
-    hair_id: str | None = None,
-    location_id: str | None = None,
-    wardrobe_id: str | None = None,
-    lighting_id: str | None = None,
-    mood_id: str | None = None,
-    camera_id: str | None = None,
-    film_id: str | None = None,
-    framing: str | None = None,
-    extra: str = "",
-    randomize_missing: bool = False,
-    identity_mode: bool = False,
-    character_name: str | None = None,
-    intensity: int | float | None = None,
-    exposure: int | float | None = None,
-) -> dict[str, Any]:
-    p = load_principles()
-    intensity_level = clamp_intensity(intensity)
-    exposure_level = clamp_exposure(exposure)
-
-    def choose(key: str, oid: str | None, required: bool = True) -> dict[str, Any] | None:
-        options = p.get(key, [])
-        if not options:
-            if required:
-                raise ValueError(f"옵션이 없습니다: {key}")
-            return None
-        if randomize_missing and not oid:
-            return random.choice(options)
-        picked = _pick(options, oid)
-        if not picked and required:
-            raise ValueError(f"옵션이 없습니다: {key}")
-        return picked
-
-    subject = choose("subjects", subject_id)
-    expression = choose("expressions", expression_id, required=bool(p.get("expressions")))
-    pose = choose("poses", pose_id)
-    framing_opt = choose("framings", framing_id, required=bool(p.get("framings")))
-    hair = choose("hair", hair_id, required=False)
-    location = choose("locations", location_id)
-    wardrobe = choose("wardrobes", wardrobe_id)
-    lighting = choose("lightings", lighting_id)
-    mood = choose("moods", mood_id, required=False)
-    camera = choose("cameras", camera_id)
-    film = choose("films", film_id)
-
-    framing_text = framing or (framing_opt["en"] if framing_opt else "framed waist-up to mid-thigh")
-    expr_text = (
-        expression["en"]
-        if expression
-        else "natural eye contact"
-    )
-
-    model = "Same adult woman as the reference" if identity_mode else subject["en"]
-    lead = f"{model}, {framing_text}, candid fashion photograph in {location['en']}."
-
-    parts = [
-        lead,
-        f"Pose: {pose['en']}.",
-        f"Expression: {expr_text}.",
-    ]
-    if hair:
-        parts.append(f"Hair: {hair['en']}.")
-    parts.append(f"Fabric and design: {wardrobe['en']}.")
-    if mood:
-        parts.append(f"Mood: {mood['en']}.")
-    parts.append(f"Lighting: {lighting['en']}.")
-    parts.append(camera["en"])
-    parts.append(film["en"])
-    parts.append(p.get("master_suffix", ""))
-
-    if extra.strip():
-        parts.insert(-1, f"Additional direction: {extra.strip()}")
-
-    prompt = " ".join(part for part in parts if part).strip()
-    if identity_mode:
-        prompt = with_identity_lock(
-            prompt,
-            character_name=character_name,
-            exposure_level=exposure_level,
-        )
-    prompt, intensity_info, exposure_info = apply_style_controls(
-        prompt,
-        intensity=intensity_level,
-        exposure=exposure_level,
-    )
-
-    return {
-        "prompt": prompt,
-        "intensity": intensity_info,
-        "exposure": exposure_info,
-        "slots": {
-            "subject": subject,
-            "expression": expression,
-            "pose": pose,
-            "framing": framing_opt or {"id": "custom", "label": framing_text, "en": framing_text},
-            "hair": hair,
-            "location": location,
-            "wardrobe": wardrobe,
-            "lighting": lighting,
-            "mood": mood,
-            "camera": camera,
-            "film": film,
-            "extra": extra.strip(),
-            "identity_mode": identity_mode,
-            "intensity": intensity_level,
-            "exposure": exposure_level,
-        },
-    }
-
-
-def build_random_prompt(
-    *,
-    identity_mode: bool = False,
-    character_name: str | None = None,
-    intensity: int | float | None = None,
-    exposure: int | float | None = None,
-) -> dict[str, Any]:
-    return build_custom_prompt(
-        randomize_missing=True,
-        identity_mode=identity_mode,
-        character_name=character_name,
-        intensity=intensity,
-        exposure=exposure,
-    )
-
-
-def prepare_preset_prompt(
-    preset: dict[str, Any],
-    *,
-    identity_mode: bool = False,
-    character_name: str | None = None,
-    intensity: int | float | None = None,
-    exposure: int | float | None = None,
-) -> tuple[str, dict[str, Any], dict[str, Any]]:
-    prompt = str(preset.get("prompt", ""))
-    if identity_mode:
-        prompt = with_identity_lock(
-            prompt,
-            character_name=character_name,
-            exposure_level=exposure,
-        )
-    return apply_style_controls(prompt, intensity=intensity, exposure=exposure)
+    location = SCENES[s.scene][2]
+    if s.scene == "city" and s.pose in ("stand", "walk"):
+        location = "a rain-lit city sidewalk beside a parked cab, neon signs reflected in the glass"
+    return " ".join((
+        f"{subject}. Luxury fashion campaign at {location}.",
+        f"{POSES[s.pose][1]}. {DIRECTIONS[s.intensity-1][1]}",
+        f"Outfit in {COLORS[s.color][1]}. She wears {CUTS[s.exposure-1][1]}.",
+        "Keep the garment opaque, fully lined and securely covering the bust, pelvis and seat throughout.",
+        f"{FRAMING[s.frame][1]}, editorial framing, natural anatomy, realistic skin and fine fabric detail.",
+        f"{FILMS[s.film][1]}. A single finished photograph, free of typography or logos.",
+    ))
